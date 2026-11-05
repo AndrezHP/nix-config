@@ -57,14 +57,16 @@ in
         file=/var/gluetun/forwarded_port
         [ -s "$file" ] || exit 0
         port=$(head -n1 "$file")
-        # Retry while the Deluge daemon is starting up
+        console() { podman exec -u abc deluge deluge-console -c /config "$1" 2>/dev/null; }
+        # Retry while the Deluge daemon is starting up. A set issued too early is
+        # accepted but then overwritten by the saved config, so read it back.
         for _ in $(seq 30); do
-          if podman exec -u abc deluge deluge-console -c /config \
-            "config -s random_port False; config -s listen_ports ($port, $port)"; then
+          console "config -s random_port False; config -s listen_ports ($port, $port)" || true
+          sleep 5
+          if console "config listen_ports" | grep -q "($port, $port)"; then
             echo "Deluge listen port set to $port"
             exit 0
           fi
-          sleep 2
         done
         echo "Failed to set Deluge listen port" >&2
         exit 1
@@ -110,17 +112,18 @@ in
           "--pull=newer"
           "--cap-add=NET_ADMIN"
         ];
-        volumes = [ "/var/gluetun:/gluetun" ];
-        environmentFiles = [
-          config.sops.secrets.gluetunEnv.path
+        volumes = [
+          "/var/gluetun:/gluetun"
+          "${config.sops.secrets.gluetunWireguardConf.path}:/run/secrets/wg0.conf:ro"
         ];
         environment = {
           DEV_MODE = "false";
-          VPN_SERVICE_PROVIDER = "protonvpn";
+          # Uses a WireGuard config. To switch server, replace the gluetunWireguardConf secret.
+          VPN_SERVICE_PROVIDER = "custom";
           VPN_TYPE = "wireguard";
-          SERVER_CITIES = "Amsterdam";
-          PORT_FORWARD_ONLY = "on";
+          WIREGUARD_CONF_SECRETFILE = "/run/secrets/wg0.conf";
           VPN_PORT_FORWARDING = "on";
+          VPN_PORT_FORWARDING_PROVIDER = "protonvpn";
           VPN_PORT_FORWARDING_STATUS_FILE = "/gluetun/forwarded_port";
           # Proton resets DNS over TLS connections, so use Proton's DNS inside the tunnel
           DOT = "off";

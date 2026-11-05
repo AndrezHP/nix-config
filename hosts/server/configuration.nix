@@ -51,7 +51,9 @@
     secrets = {
       cloudflare-api-token = { };
       nextcloudAdminPassword = { };
-      gluetunEnv = { };
+      gluetunWireguardConf = {
+        restartUnits = [ "podman-gluetun.service" ];
+      };
       sambaPassword = { };
     };
   };
