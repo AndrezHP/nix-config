@@ -5,9 +5,32 @@
 }:
 let
   scripts = import ../../pkgs/scripts.nix { inherit pkgs; };
+
+  # Declarative Android SDK for Android/KMP development (read-only, in the Nix store).
+  # Add versions here if a project needs a different compileSdk / build-tools.
+  androidSdk =
+    (pkgs.androidenv.composeAndroidPackages {
+      platformVersions = [
+        "36"
+        "37"
+      ];
+      buildToolsVersions = [
+        "35.0.0"
+        "36.0.0"
+      ];
+      includeEmulator = true;
+      includeSystemImages = true;
+      systemImageTypes = [ "google_apis" ];
+      abiVersions = [ "x86_64" ];
+      includeNDK = false;
+    }).androidsdk;
+  androidSdkRoot = "${androidSdk}/libexec/android-sdk";
 in
 {
   imports = [ ../../modules/home ];
+
+  # Stable SDK path for Android Studio (its settings expect ~/Android/Sdk); points at the read-only nix SDK.
+  home.file."Android/Sdk".source = androidSdkRoot;
 
   home.packages = with pkgs; [
     jetbrains.idea
@@ -58,7 +81,9 @@ in
     clojure-lsp
     clj-kondo
     cljfmt
-    jre25_minimal
+    jdk25 # Full JDK (Android Gradle Plugin needs javac/jlink)
+    androidSdk # sdkmanager, adb, emulator, avdmanager
+    android-studio # uses ~/Android/Sdk (symlink to the nix SDK, see home.file above)
     gdu
 
     # These might be useful for setting up oauth for mail
@@ -88,7 +113,10 @@ in
       initExtra = ''
         export PATH=$PATH:$(go env GOPATH)/bin
         export PATH="/home/andreas/.emacs.d/bin:$PATH"
-        export ANDROID_HOME=$HOME/Android/Sdk
+        export ANDROID_HOME=${androidSdkRoot}
+        export ANDROID_SDK_ROOT=${androidSdkRoot}
+        # avdmanager saves AVDs under $XDG_CONFIG_HOME/.android/avd, but the emulator looks in ~/.android/avd
+        export ANDROID_AVD_HOME=$HOME/.config/.android/avd
         export LADSPA_PATH=/usr/lib/ladspa:
         export PATH="$HOME/.local/bin:$PATH"
       '';
@@ -158,6 +186,7 @@ in
     config = {
       allowUnfree = true;
       allowUnfreePredicate = _: true;
+      android_sdk.accept_license = true;
     };
   };
 
