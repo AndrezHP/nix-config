@@ -219,6 +219,7 @@ in
 
   services.devmon.enable = true;
   services.gvfs.enable = true;
+  services.tumbler.enable = true; # Thumbnail service for Thunar
   services.udisks2.enable = true;
 
   programs.zsh.enable = true;

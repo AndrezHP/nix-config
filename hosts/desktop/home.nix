@@ -85,10 +85,26 @@ in
     androidSdk # sdkmanager, adb, emulator, avdmanager
     android-studio # uses ~/Android/Sdk (symlink to the nix SDK, see home.file above)
     gdu
+    _7zz
+    unar
+    proton-vpn
 
     # These might be useful for setting up oauth for mail
     # oama # OAuth credential manager
     # cyrus-sasl-xoauth2
+    gamescope
+    # Dolphin scaled up, since Qt 6 apps fall back to a small default font
+    (pkgs.symlinkJoin {
+      name = "dolphin-scaled";
+      paths = [ pkgs.kdePackages.dolphin ];
+      nativeBuildInputs = [ pkgs.makeWrapper ];
+      postBuild = ''
+        wrapProgram $out/bin/dolphin --set QT_SCALE_FACTOR 1.25
+      '';
+    })
+    kdePackages.ffmpegthumbs # Video thumbnails in Dolphin
+    kdePackages.ark # Compress/extract menus in Dolphin
+    p7zip # Provides the `7z` command Ark looks for
   ];
 
   dconf.settings = {
@@ -197,6 +213,14 @@ in
       EDITOR = "nvim";
     };
   };
+
+  # Video thumbnails for Thunar without the film-strip overlay: the stock entry
+  # minus -f, with a priority above Tumbler's built-in ffmpeg plugin (2).
+  xdg.dataFile."thumbnailers/ffmpegthumbnailer.thumbnailer".source =
+    pkgs.runCommand "ffmpegthumbnailer.thumbnailer" { } ''
+      sed 's/ -f$//' ${pkgs.ffmpegthumbnailer}/share/thumbnailers/ffmpegthumbnailer.thumbnailer > $out
+      printf '\n[X-Tumbler Settings]\nPriority=3\n' >> $out
+    '';
 
   # Import dotfile configs
   xdg.configFile."dunst".source = ../../dotfiles/dunst;

@@ -8,6 +8,7 @@ let
   hl = config.homelab;
   url = "https://forgejo.${config.baseDomain}";
   port = 3078;
+  sshPort = 2222;
 in
 {
   options.homelab.forgejo = {
@@ -34,6 +35,7 @@ in
 
   config = lib.mkIf cfg.enable {
     systemd.services.forgejo.unitConfig.RequiresMountsFor = [ cfg.stateDir ];
+    networking.firewall.allowedTCPPorts = [ sshPort ];
     services.forgejo = {
       enable = true;
       user = hl.user;
@@ -45,7 +47,14 @@ in
         server = {
           HTTP_PORT = port;
           ROOT_URL = url;
+          # Forgejo's own SSH server: uses the keys added in the web UI.
+          START_SSH_SERVER = true;
+          SSH_DOMAIN = "forgejo.${config.baseDomain}";
+          SSH_PORT = sshPort;
+          SSH_LISTEN_PORT = sshPort;
+          BUILTIN_SSH_SERVER_USER = "git";
         };
+        repository.ENABLE_PUSH_CREATE_USER = true;
         actions = {
           ENABLED = true;
           DEFAULT_ACTIONS_URL = "github";
