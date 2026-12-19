@@ -71,7 +71,6 @@ in
       maxUploadSize = "20G";
       database.createLocally = true;
 
-      autoUpdateApps.enable = true;
       extraApps = with config.services.nextcloud.package.packages.apps; {
         inherit calendar contacts mail;
         inherit notes onlyoffice tasks;
